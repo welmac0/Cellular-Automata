@@ -1,6 +1,6 @@
 .DS_Store
 /target
-
+target/
 # pliki edytorów
 .vscode/
 .idea/
