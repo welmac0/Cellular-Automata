@@ -5,7 +5,7 @@ struct NumberWithUnit {
     value: f64,
 }
 // Answer to question:
-// Yes, but only if the types in struct are small eg. ints
+// No, bc string does not implement copy.
 
 impl NumberWithUnit {
 
@@ -44,6 +44,8 @@ impl NumberWithUnit {
         let temp_v = other.value;
         let unit = if self.unit.is_empty() {
             temp_u
+        } else if temp_u.is_empty() {
+            self.unit
         } else {
             format!("{}*{}", self.unit, temp_u)
         };
@@ -57,8 +59,10 @@ impl NumberWithUnit {
         if temp_v == 0.0 {
             panic!("!!!Division by 0!!!");
         }
-        let unit = if self.unit.is_empty() {
-            temp_u
+        let unit = if temp_u.is_empty() {
+            self.unit
+        } else if self.unit.is_empty() {
+            format!("1/{}", temp_u)
         } else {
             format!("{}/{}", self.unit, temp_u)
         };
@@ -66,6 +70,10 @@ impl NumberWithUnit {
     }
 
     fn add_in_place(&mut self, other: &Self) {
+        if self.unit != other.unit {
+            panic!("!!!Units do not match!!!");
+        }
+
         self.value += other.value;
     }
 
@@ -73,7 +81,7 @@ impl NumberWithUnit {
         self.value *= other.value;
         if self.unit.is_empty() {
             self.unit = other.unit.clone();
-        } else {
+        } else if !other.unit.is_empty() {
             self.unit = format!("{}*{}", self.unit, other.unit);
         }
     }
@@ -83,11 +91,13 @@ impl NumberWithUnit {
             panic!("!!!Division by 0!!!");
         }
 
-        self.value *= other.value;
-        if self.unit.is_empty() {
-            self.unit = other.unit.clone();
-        } else {
-            self.unit = format!("{}/{}", self.unit, other.unit);
+        self.value /= other.value;
+        if !other.unit.is_empty() {
+            if self.unit.is_empty() {
+                self.unit = format!("1/{}", other.unit);
+            } else {
+                self.unit = format!("{}/{}", self.unit, other.unit);
+            }
         }
     }
 
@@ -131,7 +141,7 @@ impl DoubleString {
     }
 
     fn show(&self) {
-        println!("({} {})", self.0, self.1);
+        println!("({}, {})", self.0, self.1);
     }
 }
 
@@ -139,11 +149,16 @@ impl DoubleString {
 fn main() {
     // returning self
     let dist_a = NumberWithUnit::with_unit(20.0, String::from("km"));
+    println!("with_unit: {dist_a:?}");
     let dist_b = NumberWithUnit::with_unit_from(dist_a, 30.0); // dist_a moved
+    println!("with_unit_from: {dist_b:?}");
     let dist_c = NumberWithUnit::with_unit(40.0, String::from("km"));
+    println!("with_unit: {dist_c:?}");
 
     let times = NumberWithUnit::unitless(4.0);
+    println!("unitless: {times:?}");
     let velocity = NumberWithUnit::with_unit(170.0, String::from("kph"));
+    println!("with_unit: {velocity:?}");
 
     let total_dist = dist_b.add(dist_c);
     let total_vel = velocity.mul(times);
@@ -162,8 +177,8 @@ fn main() {
     dist_b_1.add_in_place(&dist_c_1);
     velocity_1.mul_in_place(&times_1);
 
-    velocity_1.div_in_place(&dist_b_1);
-    println!("Estimated time: {}", velocity_1.value);
+    dist_b_1.div_in_place(&velocity_1);
+    println!("Estimated time: {}", dist_b_1.value);
 
     // 10
     let mut vec: Vec<NumberWithUnit> = vec![NumberWithUnit::unitless(2.0)];
@@ -180,7 +195,7 @@ fn main() {
     let string: String = "Capital".to_string();
     let str: &str = "RefSmall"; // str_slice
 
-    let ds_strs: DoubleString = DoubleString::from_strs(&string, str); // &String dziala bo rust
+    let ds_strs: DoubleString = DoubleString::from_strs(&string, str); // &String dziala bo rust to robi sam
     let ds_strings: DoubleString = DoubleString::from_strings(&string, &str.to_string()); // .to_string() tworzy nowy tymczasowy String, a kopia go pozycza
 
     ds_strs.show();

@@ -1,0 +1,12 @@
+.DS_Store
+/target
+
+# pliki edytorów
+.vscode/
+.idea/
+
+# macOS
+.DS_Store
+
+# sekrety, jeśli kiedyś użyjesz
+.env
