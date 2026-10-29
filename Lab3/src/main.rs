@@ -1,17 +1,225 @@
 #[derive(Copy, Clone, Debug, PartialEq)]
 enum Var {
-    X, 
+    X,
     Y,
-    Z
+    Z,
 }
 
 impl Var {
     fn to_string(&self) -> String {
-        match 
+        match self {
+            Var::X => "X".to_string(),
+            Var::Y => "Y".to_string(),
+            Var::Z => "Z".to_string(),
+        }
     }
 }
 
-fn main() {}
+#[derive(Clone, Debug)]
+enum Const {
+    Numeric(i64),
+    Named(String),
+}
+
+impl Const {
+    fn to_string(&self) -> String {
+        match self {
+            Const::Named(n) => n.to_string(),
+            Const::Numeric(n) => n.to_string(),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+enum E {
+    Add(Box<E>, Box<E>), // we can't replace Box<E> with E, bcs then there could be infinite memory nesting
+    Neg(Box<E>),
+    Mul(Box<E>, Box<E>),
+    Inv(Box<E>),
+    Const(Const), // stala - nie jest to kolejne zagniezdzone wyrazenie
+    Func { name: String, arg: Box<E> }, // struct
+    Var(Var),     // zmienna - nie jest to kolejne zagniezdzone wyrazenie
+}
+
+impl E {
+    fn add(a: Box<Self>, b: Box<Self>) -> Box<Self> {
+        Box::new(E::Add(a, b))
+    }
+
+    fn neg(a: Box<Self>) -> Box<Self> {
+        Box::new(E::Neg(a))
+    }
+
+    fn mul(a: Box<Self>, b: Box<Self>) -> Box<Self> {
+        Box::new(E::Mul(a, b))
+    }
+
+    fn inv(a: Box<Self>) -> Box<Self> {
+        Box::new(E::Inv(a))
+    }
+
+    fn constant(a: Const) -> Box<Self> {
+        Box::new(E::Const(a))
+    }
+
+    fn func(name: String, arg: Box<Self>) -> Box<Self> {
+        Box::new(E::Func { name, arg })
+    }
+
+    fn var(a: Var) -> Box<Self> {
+        Box::new(E::Var(a))
+    }
+
+    // Box - size can't be known at compile time
+
+    fn to_string(&self) -> String {
+        match self {
+            E::Add(a, b) => format!("({} + {})", a.to_string(), b.to_string()),
+            E::Neg(v) => format!("-({})", v.to_string()),
+            E::Mul(a, b) => format!("({} * {})", a.to_string(), b.to_string()),
+            E::Inv(v) => format!("1/({})", v.to_string()),
+            E::Const(v) => v.to_string(),
+            E::Func { name, arg } => format!("{}({})", name, arg.to_string()),
+            E::Var(v) => v.to_string(),
+        }
+    }
+
+    fn arg_count(&self) -> u32 {
+        match self {
+            E::Add(..) | E::Mul(..) => 2, // .. ignoruje all fields, _ pojedyczne
+            E::Neg(_) | E::Inv(_) | E::Func { .. } => 1,
+            E::Const(_) | E::Var(_) => 0,
+            // _ => unreachable!("!!! arg count !!!"), niepotrzebne, bo jak dzojdzie nowy
+            // enum, to kompilator mi tu wskaze ze musze dopisac nowa mozliwosc, a jak bedzie
+            // odkomentowane to kod wejdzie w _ i sie wydupcy
+        }
+    }
+
+    fn diff(self, by: Var) -> Box<Self> {
+        match self {
+            E::Const(_) => E::constant(Const::Numeric(0)),
+            E::Var(x) => {
+                if x != by {
+                    E::constant(Const::Numeric(0))
+                } else {
+                    E::constant(Const::Numeric(1))
+                }
+            }
+            E::Add(a, b) => E::add(a.diff(by), b.diff(by)),
+            E::Neg(a) => E::neg(a.diff(by)),
+            E::Func { name, arg } => {
+                E::mul(E::func(format!("{name}_X"), arg.clone()), E::diff(*arg, by))
+            }
+            E::Inv(x) => E::mul(
+                // (1/u)' = -u'/u^2
+                E::neg(E::inv(E::mul(x.clone(), x.clone()))), // -1/u^2
+                x.diff(by),                                   // u'
+            ),
+            E::Mul(a, b) => E::add(
+                E::mul(E::diff(*a.clone(), by), b.clone()),
+                E::mul(a, E::diff(*b, by)),
+            ), // *a.clone() -> caly box kopiowany wraz z wskazaniem na heap (czyli to co na heapie tez sie klonuje)
+               // *a, bo diff przyjmuje self, a mul przyjmuje Box<T>
+        }
+    }
+
+    fn unpack_inv_inv(self) -> Option<Box<Self>> {
+        if let E::Inv(a) = self {
+            // czy self to E::Inv
+            if let E::Inv(b) = *a {
+                // dereferencja zeby sie pozbyc Box, i pytanie czy E::Inv to jest to, co siedzi glebie
+                return Some(b); // jesli tak to zwroc ta wartosc b ktora jest w Boxie // moznaby zrobic Box::new(*b), ale to wychodzi na to samo
+            }
+        }
+        None
+    }
+
+    fn uninv(self: Box<Self>) -> Box<Self> {
+        let mut curr = self;
+        while let E::Inv(a) = &*curr {
+            // ref do *curr, czyli-> Inv, to dziala bo rust ogarnia porownanie referencji do typu z typem
+            if let E::Inv(_) = *a.clone() {
+                // klonuje a, zeby b nie wzielo ownershipu
+                curr = (*curr).unpack_inv_inv().unwrap() // jesli curr istnieje, to go odpakowuje wpp. break
+            } else {
+                break;
+            }
+        }
+        curr
+    }
+
+    fn unpack_neg_neg(self) -> Option<Box<Self>> {
+        if let E::Neg(a) = self
+            && let E::Neg(b) = *a
+        {
+            return Some(b);
+        }
+        None
+    }
+
+    fn unneg(self: Box<Self>) -> Box<Self> {
+        let mut curr = self;
+        while let E::Neg(a) = &*curr {
+            // ref do *curr, czyli-> Inv, to dziala bo rust ogarnia porownanie referencji do typu z typem
+            if let E::Neg(_) = *a.clone() {
+                // klonuje a, zeby b nie wzielo ownershipu
+                curr = (*curr).unpack_neg_neg().unwrap() // jesli curr istnieje, to go odpakowuje wpp. break
+            } else {
+                break;
+            }
+        }
+        curr
+    }
+
+    fn substitute(self, name_s: &str, value: Box<Self>) -> Box<Self> {
+        match self {
+            E::Add(a, b) => E::add(
+                a.substitute(name_s, value.clone()),
+                b.substitute(name_s, value),
+            ),
+            E::Mul(a, b) => E::mul(
+                a.substitute(name_s, value.clone()),
+                b.substitute(name_s, value),
+            ),
+            E::Func { name, arg } => E::func(name, arg.substitute(name_s, value)),
+            E::Neg(a) => E::neg(a.substitute(name_s, value)),
+            E::Inv(a) => E::inv(a.substitute(name_s, value)),
+            E::Var(a) => E::var(a),
+            E::Const(a) => match &a {
+                Const::Named(b) => {
+                    if b == name_s {
+                        value
+                    } else {
+                        E::constant(Const::Named(a.to_string()))
+                    }
+                }
+                Const::Numeric(b) => E::constant(Const::Numeric(*b)),
+            },
+        }
+    }
+}
+
+fn main() {
+    let a = E::add(E::constant(Const::Numeric(2)), E::var(Var::X));
+    let b = E::mul(E::neg(E::var(Var::Y)), E::inv(E::var(Var::Z)));
+    let expr = E::add(
+        E::func("f".into(), a),
+        E::mul(b, E::constant(Const::Named("a".into()))),
+    );
+
+    println!("{}", expr.to_string());
+    println!("{}", expr.arg_count());
+
+    let s = expr.substitute("a", E::constant(Const::Numeric(10)));
+    println!("{}", s.diff(Var::X).to_string());
+
+    let inv = E::inv(E::inv(E::var(Var::X)));
+    println!("{:?}", inv.clone().unpack_inv_inv().map(|e| e.to_string()));
+    println!("{}", inv.uninv().to_string());
+
+    let n = E::neg(E::neg(E::neg(E::var(Var::Y))));
+    println!("{}", n.unneg().to_string());
+}
 
 // given code below
 
