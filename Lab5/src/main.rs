@@ -1,10 +1,10 @@
-use std::{collections::HashMap};
+use std::collections::HashMap;
 
 // map containing the values of constants in a given execution of the program.
 type Context = HashMap<&'static str, u64>;
 
 // trait of types representing elements of the language that return something.
-pub trait Expr { 
+pub trait Expr {
     fn exec_expr(&mut self, context: &Context) -> u64;
 }
 
@@ -16,7 +16,8 @@ pub trait Stmt {
 // three below is repeats as "Implement X as Y" = implement the struct X, the function x
 // and the trait Y for X
 // this eg: implement trait Stmt for Print
-struct Print<T: Expr> { // T implements Expr (implements exec_expr())
+struct Print<T: Expr> {
+    // T implements Expr (implements exec_expr())
     inner: T,
 }
 
@@ -24,12 +25,15 @@ fn print<T: Expr>(inner: T) -> Print<T> {
     Print { inner }
 }
 
-impl<T: Expr> Stmt for Print<T> { // trzeba ponownie dac ograniczenie zeby jawnie pokazac
+impl<T: Expr> Stmt for Print<T> {
+    // trzeba ponownie dac ograniczenie zeby jawnie pokazac
     // ze typ moze uzywac exec_expr
     fn exec_stmt(&mut self, context: &Context) {
         println!("{}", self.inner.exec_expr(context));
     }
 }
+
+// "oto typy i jakie maja wymagania" zawsze po fn/struct/impl
 
 struct Nothing;
 
@@ -58,13 +62,13 @@ impl<T: Stmt, U: Stmt> Stmt for Seq<T, U> {
 }
 
 // Nothing to struct a nie parametr generyczny wiec nie dajemy go za impl
-impl <T: Stmt> Seq<T, Nothing> {
+impl<T: Stmt> Seq<T, Nothing> {
     fn shorten_1(self) -> T {
         self.first
     }
 }
 
-impl <U: Stmt> Seq<Nothing, U> {
+impl<U: Stmt> Seq<Nothing, U> {
     fn shorten_2(self) -> U {
         self.second
     }
@@ -89,7 +93,11 @@ struct When<C: Expr, T: Expr, F: Expr> {
 }
 
 fn when<C: Expr, T: Expr, F: Expr>(condition: C, if_true: T, if_false: F) -> When<C, T, F> {
-    When { condition, if_true, if_false }
+    When {
+        condition,
+        if_true,
+        if_false,
+    }
 }
 
 impl<C: Expr, T: Expr, F: Expr> Expr for When<C, T, F> {
@@ -120,13 +128,11 @@ impl<const N: u32, T: Stmt> Stmt for Repeat<N, T> {
 }
 
 struct Constant {
-    name: &'static str
+    name: &'static str,
 }
 
 fn constant(name: &'static str) -> Constant {
-    Constant {
-        name
-    }
+    Constant { name }
 }
 
 impl Expr for Constant {
@@ -136,7 +142,7 @@ impl Expr for Constant {
 }
 
 struct ReadFrom<'a> {
-    gowno: &'a u64
+    gowno: &'a u64,
 }
 
 fn read_from<'a>(gowno: &'a u64) -> ReadFrom<'a> {
@@ -154,7 +160,7 @@ struct SaveIn<'a, T: Expr> {
     inner: T,
 }
 
-fn save_in<'a, T:Expr>(destination: &'a mut u64, inner: T) -> SaveIn<'a, T> {
+fn save_in<'a, T: Expr>(destination: &'a mut u64, inner: T) -> SaveIn<'a, T> {
     SaveIn { destination, inner }
 }
 
@@ -171,7 +177,11 @@ struct Volatile<'a, T: Expr> {
     inner: T,
 }
 
-fn volatile<'a, T: Expr>(destination: &'a mut u64, name: &'static str, inner: T) -> Volatile<'a, T> {
+fn volatile<'a, T: Expr>(
+    destination: &'a mut u64,
+    name: &'static str,
+    inner: T,
+) -> Volatile<'a, T> {
     Volatile {
         destination,
         name,
@@ -188,7 +198,6 @@ impl<'a, T: Expr> Expr for Volatile<'a, T> {
     }
 }
 
-
 fn main() {
     let context = HashMap::from([("x", 0), ("y", 10)]);
     let mut a = 0;
@@ -200,7 +209,11 @@ fn main() {
     );
     program.exec_stmt(&context);
 
-    let mut save = seq(repeat::<2, _>(print(save_in(&mut a, constant("y")))), nothing()).shorten_1();
+    let mut save = seq(
+        repeat::<2, _>(print(save_in(&mut a, constant("y")))),
+        nothing(),
+    )
+    .shorten_1();
     save.exec_stmt(&context);
 
     let mut read = seq(nothing(), print(read_from(&a))).shorten_2();
@@ -212,11 +225,9 @@ fn main() {
     vol.exec_stmt(&context);
 }
 
-
-
 // notes:
 // pub fn notify(item: &impl Summary) {
-    // println!("Breaking news! {}", item.summarize());
+// println!("Breaking news! {}", item.summarize());
 // }
 // euqivalent to:
 // pub fn notify<T: Summary>(item: &T) {
@@ -240,7 +251,6 @@ fn main() {
 // {
 
 // fn returns_summarizable() -> impl Summary {
-
 
 #[cfg(test)]
 mod tests {
