@@ -121,23 +121,23 @@ impl<C: Cell> Grid<C> {
     }
 
     fn neighbourhood_state(&self, x: usize, y: usize, dx: isize, dy: isize) -> C {
-    let (nx, ny) = (x as isize + dx, y as isize + dy);
+        let (nx, ny) = (x as isize + dx, y as isize + dy);
 
-    match self.edge_mode {
-        EdgeMode::Wrap => {
-            let wx = nx.rem_euclid(self.width as isize) as usize;
-            let wy = ny.rem_euclid(self.height as isize) as usize;
-            self.content[wy][wx].clone()
-        }
-        EdgeMode::Dead => {
-            if nx < 0 || nx >= self.width as isize || ny < 0 || ny >= self.height as isize {
-                C::default()
-            } else {
-                self.content[ny as usize][nx as usize].clone()
+        match self.edge_mode {
+            EdgeMode::Wrap => {
+                let wx = nx.rem_euclid(self.width as isize) as usize;
+                let wy = ny.rem_euclid(self.height as isize) as usize;
+                self.content[wy][wx].clone()
+            }
+            EdgeMode::Dead => {
+                if nx < 0 || nx >= self.width as isize || ny < 0 || ny >= self.height as isize {
+                    C::default()
+                } else {
+                    self.content[ny as usize][nx as usize].clone()
+                }
             }
         }
     }
-}
 }
 
 impl<C: Cell> fmt::Display for Grid<C> {
@@ -145,12 +145,12 @@ impl<C: Cell> fmt::Display for Grid<C> {
         let mut output: String = String::new();
         for x in 0..self.height {
             for y in 0..self.width {
-                output.push_str(&format!("{}", self.content[y][x].get_state()).to_string());
+                output.push_str(&format!("{}", self.content[x][y].get_state()).to_string());
             }
             output.push_str("\n");
         }
         write!(f, "{}", output)?;
-        
+
         Ok(())
     }
 }
@@ -159,6 +159,195 @@ struct Simulation<C: Cell, R: Rule<C>> {
     grid: Grid<C>,
     rule: R,
     iteration_counter: usize,
+}
+
+// Conway's Game of Life
+#[derive(Clone, PartialEq, Default)]
+enum ConwayCell {
+    Alive,
+    #[default]
+    Dead,
+}
+
+#[derive(Clone, PartialEq, Default)]
+enum BriansBrainCell {
+    #[default]
+    Off,
+    On,
+    Dying,
+}
+
+#[derive(Clone, PartialEq, Default)]
+enum LangtonTileColor {
+    Black,
+    #[default]
+    White,
+}
+
+#[derive(Clone, PartialEq)]
+enum LangtonAntFacing {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+#[derive(Clone, PartialEq, Default)]
+struct LangtonsAnt {
+    color: LangtonTileColor,
+    ant: Option<LangtonAntFacing>,
+}
+
+impl Cell for LangtonsAnt {
+    fn get_state(&self) -> char {
+        match &self.ant {
+            Some(LangtonAntFacing::Down) => 'v',
+            Some(LangtonAntFacing::Left) => '<',
+            Some(LangtonAntFacing::Right) => '>',
+            Some(LangtonAntFacing::Up) => '^',
+            None => match &self.color {
+                LangtonTileColor::Black => '#',
+                LangtonTileColor::White => '.',
+            },
+        }
+    }
+
+    fn set_state(c: char) -> Self {
+        let (color, ant) = match c {
+            '#' => (LangtonTileColor::Black, None),
+            '.' => (LangtonTileColor::White, None),
+            'v' => (LangtonTileColor::White, Some(LangtonAntFacing::Down)),
+            '<' => (LangtonTileColor::White, Some(LangtonAntFacing::Left)),
+            '>' => (LangtonTileColor::White, Some(LangtonAntFacing::Right)),
+            '^' => (LangtonTileColor::White, Some(LangtonAntFacing::Up)),
+            _ => panic!("Nieznany stan: {c}"),
+        };
+
+        Self { color, ant }
+    }
+}
+
+impl LangtonsAnt {
+    fn flip_color(&mut self) {
+        if self.color == LangtonTileColor::Black {
+            self.color = LangtonTileColor::White
+        } else {
+            self.color = LangtonTileColor::Black
+        }
+    }
+}
+
+impl Cell for BriansBrainCell {
+    fn get_state(&self) -> char {
+        match self {
+            Self::On => '#',
+            Self::Off => '.',
+            Self::Dying => 'o',
+        }
+    }
+
+    fn set_state(c: char) -> Self {
+        match c {
+            'o' => BriansBrainCell::Dying,
+            '.' => BriansBrainCell::Off,
+            '#' => BriansBrainCell::On,
+            _ => panic!(),
+        }
+    }
+}
+
+impl Cell for ConwayCell {
+    fn get_state(&self) -> char {
+        match self {
+            Self::Alive => '#',
+            Self::Dead => '.',
+        }
+    }
+
+    fn set_state(c: char) -> Self {
+        match c {
+            '#' => ConwayCell::Alive,
+            '.' => ConwayCell::Dead,
+            _ => panic!(),
+        }
+    }
+}
+
+struct ConwayRule;
+
+impl Rule<ConwayCell> for ConwayRule {
+    fn neighbourhood_method(&self) -> Neighbourhood {
+        Neighbourhood::Moore
+    }
+
+    fn next_state(&self, c: &ConwayCell, neighbours_state: Vec<ConwayCell>) -> ConwayCell {
+        let mut alive_counter = 0;
+
+        for nb in &neighbours_state {
+            match nb {
+                ConwayCell::Alive => alive_counter += 1,
+                _ => continue,
+            }
+        }
+
+        if *c == ConwayCell::Dead && alive_counter == 3 {
+            return ConwayCell::Alive;
+        } else if *c == ConwayCell::Alive && (alive_counter == 2 || alive_counter == 3) {
+            return ConwayCell::Alive;
+        }
+
+        ConwayCell::Dead
+    }
+}
+
+struct BrainsBrainRule;
+
+impl Rule<BriansBrainCell> for BrainsBrainRule {
+    fn neighbourhood_method(&self) -> Neighbourhood {
+        Neighbourhood::Moore
+    }
+
+    fn next_state(
+        &self,
+        c: &BriansBrainCell,
+        neighbours_state: Vec<BriansBrainCell>,
+    ) -> BriansBrainCell {
+        let mut onc = 0;
+
+        for nb in &neighbours_state {
+            match nb {
+                BriansBrainCell::On => onc += 1,
+                _ => continue,
+            }
+        }
+
+        if *c == BriansBrainCell::Off && onc == 2 {
+            return BriansBrainCell::On;
+        } else if *c == BriansBrainCell::On {
+            return BriansBrainCell::Dying;
+        } else {
+            return BriansBrainCell::Off;
+        }
+    }
+}
+
+struct LangtonsAntRule;
+
+impl Rule<LangtonsAnt> for LangtonsAntRule {
+    fn neighbourhood_method(&self) -> Neighbourhood {
+        Neighbourhood::VonNeumann // (0, 1), (-1, 0), (1, 0), (0, -1)
+        // up, left, right, down
+    }
+
+    fn next_state(&self, c: &LangtonsAnt, neighbours_state: Vec<LangtonsAnt>) -> LangtonsAnt {
+        todo!()
+        // 1. jesli mam mrowke to robie flip kolorow (.flip_color())
+        // 2. jesli nie mam to sprawdzam czy moj sasiad ma. Jesli ma, to sprawdzam kierunek
+        //      2a. jesli ma kolor i kierunek taki ze nie idzie do mnie to pass
+        //      2b. jesli ma kolor i kierunek taki ze idzie do mnie, to oznaczam siebie jako mrowka i zamieniam jej kierunek
+
+        // https://en.wikipedia.org/wiki/Langton%27s_ant
+    }
 }
 
 fn main() {
