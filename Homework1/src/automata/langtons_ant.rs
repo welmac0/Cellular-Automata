@@ -1,0 +1,123 @@
+
+use crate::cell::Cell;
+use crate::neighbourhood::Neighbourhood;
+use crate::rule::Rule;
+
+#[derive(Clone, PartialEq, Default)]
+enum LangtonTileColor {
+    Black,
+    #[default]
+    White,
+}
+
+#[derive(Clone, PartialEq)]
+enum LangtonAntFacing {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+#[derive(Clone, PartialEq, Default)]
+struct LangtonsAnt {
+    color: LangtonTileColor,
+    ant: Option<LangtonAntFacing>,
+}
+
+impl Cell for LangtonsAnt {
+    fn get_state(&self) -> char {
+        match &self.ant {
+            Some(LangtonAntFacing::Down) => 'v',
+            Some(LangtonAntFacing::Left) => '<',
+            Some(LangtonAntFacing::Right) => '>',
+            Some(LangtonAntFacing::Up) => '^',
+            None => match &self.color {
+                LangtonTileColor::Black => '#',
+                LangtonTileColor::White => '.',
+            },
+        }
+    }
+
+    fn set_state(c: char) -> Self {
+        let (color, ant) = match c {
+            '#' => (LangtonTileColor::Black, None),
+            '.' => (LangtonTileColor::White, None),
+            'v' => (LangtonTileColor::White, Some(LangtonAntFacing::Down)),
+            '<' => (LangtonTileColor::White, Some(LangtonAntFacing::Left)),
+            '>' => (LangtonTileColor::White, Some(LangtonAntFacing::Right)),
+            '^' => (LangtonTileColor::White, Some(LangtonAntFacing::Up)),
+            _ => panic!("Nieznany stan: {c}"),
+        };
+
+        Self { color, ant }
+    }
+}
+
+impl LangtonsAnt {
+    fn flip_color(&mut self) {
+        if self.color == LangtonTileColor::Black {
+            self.color = LangtonTileColor::White
+        } else {
+            self.color = LangtonTileColor::Black
+        }
+    }
+}
+
+struct LangtonsAntRule;
+
+impl Rule<LangtonsAnt> for LangtonsAntRule {
+    fn neighbourhood_method(&self) -> Neighbourhood {
+        Neighbourhood::VonNeumann // (0, 1), (-1, 0), (1, 0), (0, -1)
+        // up, left, right, down
+    }
+
+    fn next_state(&self, c: &LangtonsAnt, neighbours_state: Vec<LangtonsAnt>) -> LangtonsAnt {
+        let mut next = c.clone();
+
+        // Mrówka opuszcza bieżące pole.
+        if next.ant.is_some() {
+            next.flip_color();
+            next.ant = None;
+            return next;
+        }
+
+        let toward_here = [
+            LangtonAntFacing::Up,
+            LangtonAntFacing::Right,
+            LangtonAntFacing::Left,
+            LangtonAntFacing::Down,
+        ];
+
+        for (nb, incoming_direction) in neighbours_state.iter().zip(toward_here.iter()) {
+            let Some(facing) = nb.ant.as_ref() else {
+                continue; // Ten sąsiad nie ma mrówki.
+            };
+
+            // Biała płytka: skręt w prawo. Czarna: skręt w lewo.
+            let after_turn = match (&nb.color, facing) {
+                (&LangtonTileColor::White, &LangtonAntFacing::Up) => LangtonAntFacing::Right,
+                (&LangtonTileColor::White, &LangtonAntFacing::Right) => LangtonAntFacing::Down,
+                (&LangtonTileColor::White, &LangtonAntFacing::Down) => LangtonAntFacing::Left,
+                (&LangtonTileColor::White, &LangtonAntFacing::Left) => LangtonAntFacing::Up,
+
+                (&LangtonTileColor::Black, &LangtonAntFacing::Up) => LangtonAntFacing::Left,
+                (&LangtonTileColor::Black, &LangtonAntFacing::Left) => LangtonAntFacing::Down,
+                (&LangtonTileColor::Black, &LangtonAntFacing::Down) => LangtonAntFacing::Right,
+                (&LangtonTileColor::Black, &LangtonAntFacing::Right) => LangtonAntFacing::Up,
+            };
+
+            if &after_turn == incoming_direction {
+                next.ant = Some(after_turn);
+                return next;
+            }
+        }
+
+        next
+        // 1. jesli mam mrowke to robie flip kolorow (.flip_color())
+        // 2. jesli nie mam to sprawdzam czy moj sasiad ma. Jesli ma, to sprawdzam kierunek
+        //      2a. jesli ma kolor i kierunek taki ze nie idzie do mnie to pass
+        //      2b. jesli ma kolor i kierunek taki ze idzie do mnie, to oznaczam siebie jako mrowka i zamieniam jej kierunek
+
+        // https://en.wikipedia.org/wiki/Langton%27s_ant
+    }
+}
