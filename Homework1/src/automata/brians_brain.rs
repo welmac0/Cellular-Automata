@@ -3,7 +3,7 @@ use crate::neighbourhood::Neighbourhood;
 use crate::rule::Rule;
 
 #[derive(Clone, PartialEq, Default)]
-enum BriansBrainCell {
+pub enum BriansBrainCell {
     #[default]
     Off,
     On,
@@ -19,17 +19,25 @@ impl Cell for BriansBrainCell {
         }
     }
 
-    fn set_state(c: char) -> Self {
+    fn set_state(c: char) -> Option<Self> {
         match c {
-            'o' => BriansBrainCell::Dying,
-            '.' => BriansBrainCell::Off,
-            '#' => BriansBrainCell::On,
-            _ => panic!(),
+            'o' => Some(BriansBrainCell::Dying),
+            '.' => Some(BriansBrainCell::Off),
+            '#' => Some(BriansBrainCell::On),
+            _ => None,
+        }
+    }
+
+    fn random_state() -> Self {
+        match rand::random_range(0..3) {
+            0 => Self::Off,
+            1 => Self::On,
+            _ => Self::Dying,
         }
     }
 }
 
-struct BrainsBrainRule;
+pub struct BrainsBrainRule;
 
 impl Rule<BriansBrainCell> for BrainsBrainRule {
     fn neighbourhood_method(&self) -> Neighbourhood {

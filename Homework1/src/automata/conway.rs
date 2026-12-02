@@ -3,7 +3,7 @@ use crate::neighbourhood::Neighbourhood;
 use crate::rule::Rule;
 
 #[derive(Clone, PartialEq, Default)]
-enum ConwayCell {
+pub enum ConwayCell {
     Alive,
     #[default]
     Dead,
@@ -17,16 +17,24 @@ impl Cell for ConwayCell {
         }
     }
 
-    fn set_state(c: char) -> Self {
+    fn set_state(c: char) -> Option<Self> {
         match c {
-            '#' => ConwayCell::Alive,
-            '.' => ConwayCell::Dead,
-            _ => panic!(),
+            '#' => Some(ConwayCell::Alive),
+            '.' => Some(ConwayCell::Dead),
+            _ => None,
+        }
+    }
+
+    fn random_state() -> Self {
+        if rand::random_bool(0.3) {
+            Self::Alive
+        } else {
+            Self::Dead
         }
     }
 }
 
-struct ConwayRule;
+pub struct ConwayRule;
 
 impl Rule<ConwayCell> for ConwayRule {
     fn neighbourhood_method(&self) -> Neighbourhood {

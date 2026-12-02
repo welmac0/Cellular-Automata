@@ -1,4 +1,3 @@
-
 use crate::cell::Cell;
 use crate::neighbourhood::Neighbourhood;
 use crate::rule::Rule;
@@ -19,7 +18,7 @@ enum LangtonAntFacing {
 }
 
 #[derive(Clone, PartialEq, Default)]
-struct LangtonsAnt {
+pub struct LangtonsAnt {
     color: LangtonTileColor,
     ant: Option<LangtonAntFacing>,
 }
@@ -38,7 +37,7 @@ impl Cell for LangtonsAnt {
         }
     }
 
-    fn set_state(c: char) -> Self {
+    fn set_state(c: char) -> Option<Self> {
         let (color, ant) = match c {
             '#' => (LangtonTileColor::Black, None),
             '.' => (LangtonTileColor::White, None),
@@ -46,10 +45,23 @@ impl Cell for LangtonsAnt {
             '<' => (LangtonTileColor::White, Some(LangtonAntFacing::Left)),
             '>' => (LangtonTileColor::White, Some(LangtonAntFacing::Right)),
             '^' => (LangtonTileColor::White, Some(LangtonAntFacing::Up)),
-            _ => panic!("Nieznany stan: {c}"),
+            _ => return None,
         };
 
-        Self { color, ant }
+        Some(Self { color, ant })
+    }
+
+    fn random_state() -> Self {
+        match rand::random_range(0..2) {
+            0 => Self {
+                color: LangtonTileColor::Black,
+                ant: None,
+            },
+            _ => Self {
+                color: LangtonTileColor::White,
+                ant: None,
+            },
+        }
     }
 }
 
@@ -63,7 +75,7 @@ impl LangtonsAnt {
     }
 }
 
-struct LangtonsAntRule;
+pub struct LangtonsAntRule;
 
 impl Rule<LangtonsAnt> for LangtonsAntRule {
     fn neighbourhood_method(&self) -> Neighbourhood {
