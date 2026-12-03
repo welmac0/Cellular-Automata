@@ -32,6 +32,13 @@ impl Cell for ConwayCell {
             Self::Dead
         }
     }
+
+    fn colour(&self) -> u8 {
+        match self {
+            Self::Alive => 32, // green
+            Self::Dead => 90,  // grey
+        }
+    }
 }
 
 pub struct ConwayRule;
@@ -41,10 +48,10 @@ impl Rule<ConwayCell> for ConwayRule {
         Neighbourhood::Moore
     }
 
-    fn next_state(&self, c: &ConwayCell, neighbours_state: Vec<ConwayCell>) -> ConwayCell {
+    fn next_state(&self, c: &ConwayCell, neighbours_state: &[ConwayCell]) -> ConwayCell {
         let mut alive_counter = 0;
 
-        for nb in &neighbours_state {
+        for nb in neighbours_state {
             match nb {
                 ConwayCell::Alive => alive_counter += 1,
                 _ => continue,

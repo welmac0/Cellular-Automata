@@ -69,6 +69,14 @@ impl Cell for LangtonsAnt {
             },
         }
     }
+
+    fn colour(&self) -> u8 {
+        match (&self.ant, &self.color) {
+            (Some(_), _) => 31,                    // ant: red
+            (None, LangtonTileColor::Black) => 97, // black tile: bright white
+            (None, LangtonTileColor::White) => 90, // white tile: grey
+        }
+    }
 }
 
 impl LangtonsAnt {
@@ -77,6 +85,20 @@ impl LangtonsAnt {
             self.color = LangtonTileColor::White
         } else {
             self.color = LangtonTileColor::Black
+        }
+    }
+
+    // reformatted as it was too long
+    fn turn(color: &LangtonTileColor, facing: &LangtonAntFacing) -> LangtonAntFacing {
+        match (color, facing) {
+            (LangtonTileColor::White, LangtonAntFacing::Up) => LangtonAntFacing::Right,
+            (LangtonTileColor::White, LangtonAntFacing::Right) => LangtonAntFacing::Down,
+            (LangtonTileColor::White, LangtonAntFacing::Down) => LangtonAntFacing::Left,
+            (LangtonTileColor::White, LangtonAntFacing::Left) => LangtonAntFacing::Up,
+            (LangtonTileColor::Black, LangtonAntFacing::Up) => LangtonAntFacing::Left,
+            (LangtonTileColor::Black, LangtonAntFacing::Left) => LangtonAntFacing::Down,
+            (LangtonTileColor::Black, LangtonAntFacing::Down) => LangtonAntFacing::Right,
+            (LangtonTileColor::Black, LangtonAntFacing::Right) => LangtonAntFacing::Up,
         }
     }
 }
@@ -89,16 +111,18 @@ impl Rule<LangtonsAnt> for LangtonsAntRule {
         // bottom, left, right, top
     }
 
-    fn next_state(&self, c: &LangtonsAnt, neighbours_state: Vec<LangtonsAnt>) -> LangtonsAnt {
+    // reformatted as it was too long
+    fn next_state(&self, c: &LangtonsAnt, neighbours_state: &[LangtonsAnt]) -> LangtonsAnt {
         let mut next = c.clone();
 
-        // Mrówka opuszcza bieżące pole.
+        // The ant leaves the current cell.
         if next.ant.is_some() {
             next.flip_color();
             next.ant = None;
             return next;
         }
 
+        // Direction an ant must face to step onto this cell (neighbours: bottom, left, right, top).
         let toward_here = [
             LangtonAntFacing::Up,
             LangtonAntFacing::Right,
@@ -106,36 +130,67 @@ impl Rule<LangtonsAnt> for LangtonsAntRule {
             LangtonAntFacing::Down,
         ];
 
-        for (nb, incoming_direction) in neighbours_state.iter().zip(toward_here.iter()) {
+        for (nb, incoming) in neighbours_state.iter().zip(toward_here.iter()) {
             let Some(facing) = nb.ant.as_ref() else {
-                continue; // Ten sąsiad nie ma mrówki.
+                continue;
             };
-
-            // Biała płytka: skręt w prawo. Czarna: skręt w lewo.
-            let after_turn = match (&nb.color, facing) {
-                (&LangtonTileColor::White, &LangtonAntFacing::Up) => LangtonAntFacing::Right,
-                (&LangtonTileColor::White, &LangtonAntFacing::Right) => LangtonAntFacing::Down,
-                (&LangtonTileColor::White, &LangtonAntFacing::Down) => LangtonAntFacing::Left,
-                (&LangtonTileColor::White, &LangtonAntFacing::Left) => LangtonAntFacing::Up,
-
-                (&LangtonTileColor::Black, &LangtonAntFacing::Up) => LangtonAntFacing::Left,
-                (&LangtonTileColor::Black, &LangtonAntFacing::Left) => LangtonAntFacing::Down,
-                (&LangtonTileColor::Black, &LangtonAntFacing::Down) => LangtonAntFacing::Right,
-                (&LangtonTileColor::Black, &LangtonAntFacing::Right) => LangtonAntFacing::Up,
-            };
-
-            if &after_turn == incoming_direction {
+            let after_turn = LangtonsAnt::turn(&nb.color, facing);
+            if &after_turn == incoming {
                 next.ant = Some(after_turn);
                 return next;
             }
         }
 
         next
-        // 1. jesli mam mrowke to robie flip kolorow (.flip_color())
-        // 2. jesli nie mam to sprawdzam czy moj sasiad ma. Jesli ma, to sprawdzam kierunek
-        //      2a. jesli ma kolor i kierunek taki ze nie idzie do mnie to pass
-        //      2b. jesli ma kolor i kierunek taki ze idzie do mnie, to oznaczam siebie jako mrowka i zamieniam jej kierunek
-
-        // https://en.wikipedia.org/wiki/Langton%27s_ant
     }
+
+    // fn next_state(&self, c: &LangtonsAnt, neighbours_state: Vec<LangtonsAnt>) -> LangtonsAnt {
+    //     let mut next = c.clone();
+
+    //     // Mrówka opuszcza bieżące pole.
+    //     if next.ant.is_some() {
+    //         next.flip_color();
+    //         next.ant = None;
+    //         return next;
+    //     }
+
+    //     let toward_here = [
+    //         LangtonAntFacing::Up,
+    //         LangtonAntFacing::Right,
+    //         LangtonAntFacing::Left,
+    //         LangtonAntFacing::Down,
+    //     ];
+
+    //     for (nb, incoming_direction) in neighbours_state.iter().zip(toward_here.iter()) {
+    //         let Some(facing) = nb.ant.as_ref() else {
+    //             continue; // Ten sąsiad nie ma mrówki.
+    //         };
+
+    //         // Biała płytka: skręt w prawo. Czarna: skręt w lewo.
+    //         let after_turn = match (&nb.color, facing) {
+    //             (&LangtonTileColor::White, &LangtonAntFacing::Up) => LangtonAntFacing::Right,
+    //             (&LangtonTileColor::White, &LangtonAntFacing::Right) => LangtonAntFacing::Down,
+    //             (&LangtonTileColor::White, &LangtonAntFacing::Down) => LangtonAntFacing::Left,
+    //             (&LangtonTileColor::White, &LangtonAntFacing::Left) => LangtonAntFacing::Up,
+
+    //             (&LangtonTileColor::Black, &LangtonAntFacing::Up) => LangtonAntFacing::Left,
+    //             (&LangtonTileColor::Black, &LangtonAntFacing::Left) => LangtonAntFacing::Down,
+    //             (&LangtonTileColor::Black, &LangtonAntFacing::Down) => LangtonAntFacing::Right,
+    //             (&LangtonTileColor::Black, &LangtonAntFacing::Right) => LangtonAntFacing::Up,
+    //         };
+
+    //         if &after_turn == incoming_direction {
+    //             next.ant = Some(after_turn);
+    //             return next;
+    //         }
+    //     }
+
+    //     next
+    //     // 1. jesli mam mrowke to robie flip kolorow (.flip_color())
+    //     // 2. jesli nie mam to sprawdzam czy moj sasiad ma. Jesli ma, to sprawdzam kierunek
+    //     //      2a. jesli ma kolor i kierunek taki ze nie idzie do mnie to pass
+    //     //      2b. jesli ma kolor i kierunek taki ze idzie do mnie, to oznaczam siebie jako mrowka i zamieniam jej kierunek
+
+    //     // https://en.wikipedia.org/wiki/Langton%27s_ant
+    // }
 }

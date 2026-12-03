@@ -35,6 +35,14 @@ impl Cell for BriansBrainCell {
             _ => Self::Dying,
         }
     }
+
+    fn colour(&self) -> u8 {
+        match self {
+            Self::On => 97,    // bright white
+            Self::Dying => 34, // blue
+            Self::Off => 90,   // grey
+        }
+    }
 }
 
 pub struct BrainsBrainRule;
@@ -47,11 +55,11 @@ impl Rule<BriansBrainCell> for BrainsBrainRule {
     fn next_state(
         &self,
         c: &BriansBrainCell,
-        neighbours_state: Vec<BriansBrainCell>,
+        neighbours_state: &[BriansBrainCell],
     ) -> BriansBrainCell {
         let mut onc = 0;
 
-        for nb in &neighbours_state {
+        for nb in neighbours_state {
             match nb {
                 BriansBrainCell::On => onc += 1,
                 _ => continue,

@@ -95,7 +95,7 @@ impl<C: Cell> Grid<C> {
                     neighbours.push(self.neighbourhood_state(x, y, dx, dy));
                 }
 
-                new_content[y][x] = rule.next_state(&self.content[y][x], neighbours)
+                new_content[y][x] = rule.next_state(&self.content[y][x], &neighbours)
             }
         }
 
@@ -121,41 +121,26 @@ impl<C: Cell> Grid<C> {
         }
     }
 
+    // reformatted function as it was too long :)
     pub fn from_text(text: &str, edge_mode: EdgeMode) -> Result<Grid<C>, Error> {
-        // let mut lines_iter = text.lines();
-        let lines_vec: Vec<&str> = text.lines().collect();
-        let h = lines_vec.len();
-        let vf = lines_vec.first();
-        let w;
-        match vf {
-            Some(&vf) => w = vf.chars().count(),
-            None => return Err(Error::LackOfData),
-        }
-
+        let lines: Vec<&str> = text.lines().collect();
+        let w = lines.first().ok_or(Error::LackOfData)?.chars().count();
         if w == 0 {
             return Err(Error::LackOfData);
         }
 
-        let mut grid = Grid::new(edge_mode, w, h);
+        let mut grid = Grid::new(edge_mode, w, lines.len());
 
-        for (y, l) in lines_vec.iter().enumerate() {
+        for (y, l) in lines.iter().enumerate() {
             if l.chars().count() != w {
                 return Err(Error::LengthNotConstant { line: y });
             }
-
             for (x, c) in l.chars().enumerate() {
-                match C::set_state(c) {
-                    None => {
-                        return Err(Error::CharNotKnown {
-                            char: c,
-                            line: y,
-                            col: x,
-                        });
-                    }
-                    Some(cell) => {
-                        grid.content[y][x] = cell;
-                    }
-                }
+                grid.content[y][x] = C::set_state(c).ok_or(Error::CharNotKnown {
+                    char: c,
+                    line: y,
+                    col: x,
+                })?;
             }
         }
 
@@ -203,16 +188,26 @@ impl<C: Cell> Grid<C> {
 }
 
 impl<C: Cell> fmt::Display for Grid<C> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let mut output: String = String::new();
-        for x in 0..self.height {
-            for y in 0..self.width {
-                output.push_str(&format!("{}", self.content[x][y].get_state()).to_string());
-            }
-            output.push_str("\n");
-        }
-        write!(f, "{}", output)?;
+    // fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    //     let mut output: String = String::new();
+    //     for x in 0..self.height {
+    //         for y in 0..self.width {
+    //             output.push_str(&format!("{}", self.content[x][y].get_state()).to_string());
+    //         }
+    //         output.push_str("\n");
+    //     }
+    //     write!(f, "{}", output)?;
 
+    //     Ok(())
+    // }
+
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for row in &self.content {
+            for cell in row {
+                write!(f, "\x1B[{}m{}\x1B[0m", cell.colour(), cell.get_state())?;
+            }
+            writeln!(f)?;
+        }
         Ok(())
     }
 }

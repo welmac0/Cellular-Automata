@@ -6,6 +6,6 @@ pub trait Rule<C: Cell> {
     /// Offsets are (dx, dy); y grows downwards (row 0 is the top row).
     /// Moore:      bottom-left, bottom, bottom-right, left, right, top-left, top, top-right
     /// VonNeumann: bottom, left, right, top
-    fn next_state(&self, c: &C, neighbours_state: Vec<C>) -> C;
+    fn next_state(&self, c: &C, neighbours_state: &[C]) -> C;
     fn neighbourhood_method(&self) -> Neighbourhood;
 }
