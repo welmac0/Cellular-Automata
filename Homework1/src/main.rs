@@ -4,7 +4,8 @@ use Homework1::automata::brians_brain::{BrainsBrainRule, BriansBrainCell};
 use Homework1::automata::conway::{ConwayCell, ConwayRule};
 use Homework1::automata::langtons_ant::{LangtonsAnt, LangtonsAntRule};
 use Homework1::cell::Cell;
-use Homework1::grid::{EdgeMode, Grid, GridError};
+use Homework1::error::Error;
+use Homework1::grid::{EdgeMode, Grid};
 use Homework1::rule::Rule;
 use Homework1::simulation::Simulation;
 use std::path::PathBuf;
@@ -52,7 +53,7 @@ struct Args {
     delay: u64,
 }
 
-fn make_grid<C: Cell>(args: &Args, edge_mode: EdgeMode) -> Result<Grid<C>, GridError> {
+fn make_grid<C: Cell>(args: &Args, edge_mode: EdgeMode) -> Result<Grid<C>, Error> {
     let size = args.grid_size;
 
     if let Some(path) = &args.pattern_file {
@@ -64,7 +65,7 @@ fn make_grid<C: Cell>(args: &Args, edge_mode: EdgeMode) -> Result<Grid<C>, GridE
     }
 }
 
-fn config(args: &Args) -> Result<(), GridError> {
+fn config(args: &Args) -> Result<(), Error> {
     let edge_mode = match args.egde_mode {
         EdgeModeArg::Dead => EdgeMode::Dead,
         EdgeModeArg::Wrap => EdgeMode::Wrap,
@@ -83,9 +84,7 @@ fn config(args: &Args) -> Result<(), GridError> {
             let mut grid = make_grid::<LangtonsAnt>(args, edge_mode)?;
             if args.pattern_file.is_none() {
                 if let Some(ant) = LangtonsAnt::set_state('^') {
-                    if let Err(e) = grid.change(args.grid_size / 2, args.grid_size / 2, ant) {
-                        eprintln!("{e}");
-                    }
+                    grid.change(args.grid_size / 2, args.grid_size / 2, ant)?;
                 }
             }
             run(Simulation::new(grid, LangtonsAntRule), args);
@@ -108,7 +107,7 @@ fn main() -> ExitCode {
     match config(&args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("!!! Error: {e:?}");
+            eprintln!("!!! Error: {e}");
             ExitCode::FAILURE
         }
     }

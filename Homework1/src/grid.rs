@@ -1,6 +1,10 @@
 use crate::cell::Cell;
+use crate::error::Error;
 use crate::rule::Rule;
-use std::{fmt::{self}, path::Path};
+use std::{
+    fmt::{self},
+    path::Path,
+};
 
 pub struct Grid<C: Cell> {
     width: usize,
@@ -14,14 +18,14 @@ pub enum EdgeMode {
     Wrap,
 }
 
-#[derive(Debug, PartialEq)]
-pub enum GridError {
-    CharNotKnown { char: char, line: usize, col: usize },
-    LengthNotConstant { line: usize },
-    LackOfData,
-    PatternTooBig,
-    IO,
-}
+// #[derive(Debug, PartialEq)]
+// pub enum Error {
+//     CharNotKnown { char: char, line: usize, col: usize },
+//     LengthNotConstant { line: usize },
+//     LackOfData,
+//     PatternTooBig,
+//     IO,
+// }
 
 impl<C: Cell> Grid<C> {
     pub fn new(edge_mode: EdgeMode, width: usize, height: usize) -> Grid<C> {
@@ -56,22 +60,22 @@ impl<C: Cell> Grid<C> {
         ret_vec
     }
 
-    fn _boundaries_handling(&self, x: usize, y: usize) -> Result<(), String> {
+    fn _boundaries_handling(&self, x: usize, y: usize) -> Result<(), Error> {
         if x >= self.width || y >= self.height {
-            return Err("!!! x or y over boundaries !!!".to_string());
+            return Err(Error::OutOfBounds { x, y });
         }
 
         Ok(())
     }
 
     // (0, 0) is top left
-    pub fn read(&self, x: usize, y: usize) -> Result<&C, String> {
+    pub fn read(&self, x: usize, y: usize) -> Result<&C, Error> {
         self._boundaries_handling(x, y)?;
 
         Ok(&self.content[y][x])
     }
 
-    pub fn change(&mut self, x: usize, y: usize, new: C) -> Result<(), String> {
+    pub fn change(&mut self, x: usize, y: usize, new: C) -> Result<(), Error> {
         self._boundaries_handling(x, y)?;
 
         self.content[y][x] = new;
@@ -117,7 +121,7 @@ impl<C: Cell> Grid<C> {
         }
     }
 
-    pub fn from_text(text: &str, edge_mode: EdgeMode) -> Result<Grid<C>, GridError> {
+    pub fn from_text(text: &str, edge_mode: EdgeMode) -> Result<Grid<C>, Error> {
         // let mut lines_iter = text.lines();
         let lines_vec: Vec<&str> = text.lines().collect();
         let h = lines_vec.len();
@@ -125,24 +129,24 @@ impl<C: Cell> Grid<C> {
         let w;
         match vf {
             Some(&vf) => w = vf.chars().count(),
-            None => return Err(GridError::LackOfData),
+            None => return Err(Error::LackOfData),
         }
 
         if w == 0 {
-            return Err(GridError::LackOfData);
+            return Err(Error::LackOfData);
         }
 
         let mut grid = Grid::new(edge_mode, w, h);
 
         for (y, l) in lines_vec.iter().enumerate() {
             if l.chars().count() != w {
-                return Err(GridError::LengthNotConstant { line: y });
+                return Err(Error::LengthNotConstant { line: y });
             }
 
             for (x, c) in l.chars().enumerate() {
                 match C::set_state(c) {
                     None => {
-                        return Err(GridError::CharNotKnown {
+                        return Err(Error::CharNotKnown {
                             char: c,
                             line: y,
                             col: x,
@@ -158,13 +162,13 @@ impl<C: Cell> Grid<C> {
         Ok(grid)
     }
 
-    pub fn paste(&mut self, pattern: &Grid<C>, x: usize, y: usize) -> Result<(), GridError> {
+    pub fn paste(&mut self, pattern: &Grid<C>, x: usize, y: usize) -> Result<(), Error> {
         // self duza siatka, grid wzor ktory czytam, x y lewy gorny rog wklejki
 
         // 1. sprawdz czy wklejka sie zmiesci: x + w grid <= self.w
         // 2. petla po wklejce for i in 0..grid.w: for j in 0..grid.h: grid(x + i, y + j) = grid.get_state(i, j)
         if x + pattern.width > self.width || y + pattern.height > self.height {
-            return Err(GridError::PatternTooBig);
+            return Err(Error::PatternTooBig);
         }
         for py in 0..pattern.height {
             for px in 0..pattern.width {
@@ -180,12 +184,12 @@ impl<C: Cell> Grid<C> {
         edge_mode: EdgeMode,
         width: usize,
         height: usize,
-    ) -> Result<Grid<C>, GridError> {
-        let text = std::fs::read_to_string(path).map_err(|_| GridError::IO)?;
+    ) -> Result<Grid<C>, Error> {
+        let text = std::fs::read_to_string(path)?;
         let pattern: Grid<C> = Grid::from_text(&text, EdgeMode::Dead)?; // edge mode nie jest wazny
 
         if pattern.width > width || pattern.height > height {
-            return Err(GridError::PatternTooBig);
+            return Err(Error::PatternTooBig);
         }
 
         let x = (width - pattern.width) / 2;
