@@ -25,15 +25,17 @@ pub struct LangtonsAnt {
 
 impl Cell for LangtonsAnt {
     fn get_state(&self) -> char {
-        match &self.ant {
-            Some(LangtonAntFacing::Down) => 'v',
-            Some(LangtonAntFacing::Left) => '<',
-            Some(LangtonAntFacing::Right) => '>',
-            Some(LangtonAntFacing::Up) => '^',
-            None => match &self.color {
-                LangtonTileColor::Black => '#',
-                LangtonTileColor::White => '.',
-            },
+        match (&self.color, &self.ant) {
+            (LangtonTileColor::Black, None) => '#',
+            (LangtonTileColor::White, None) => '.',
+            (LangtonTileColor::White, Some(LangtonAntFacing::Down)) => 'v',
+            (LangtonTileColor::White, Some(LangtonAntFacing::Left)) => '<',
+            (LangtonTileColor::White, Some(LangtonAntFacing::Right)) => '>',
+            (LangtonTileColor::White, Some(LangtonAntFacing::Up)) => '^',
+            (LangtonTileColor::Black, Some(LangtonAntFacing::Down)) => 'S',
+            (LangtonTileColor::Black, Some(LangtonAntFacing::Left)) => 'W',
+            (LangtonTileColor::Black, Some(LangtonAntFacing::Right)) => 'E',
+            (LangtonTileColor::Black, Some(LangtonAntFacing::Up)) => 'N',
         }
     }
 
@@ -45,6 +47,10 @@ impl Cell for LangtonsAnt {
             '<' => (LangtonTileColor::White, Some(LangtonAntFacing::Left)),
             '>' => (LangtonTileColor::White, Some(LangtonAntFacing::Right)),
             '^' => (LangtonTileColor::White, Some(LangtonAntFacing::Up)),
+            'S' => (LangtonTileColor::Black, Some(LangtonAntFacing::Down)),
+            'W' => (LangtonTileColor::Black, Some(LangtonAntFacing::Left)),
+            'E' => (LangtonTileColor::Black, Some(LangtonAntFacing::Right)),
+            'N' => (LangtonTileColor::Black, Some(LangtonAntFacing::Up)),
             _ => return None,
         };
 
@@ -80,7 +86,7 @@ pub struct LangtonsAntRule;
 impl Rule<LangtonsAnt> for LangtonsAntRule {
     fn neighbourhood_method(&self) -> Neighbourhood {
         Neighbourhood::VonNeumann // (0, 1), (-1, 0), (1, 0), (0, -1)
-        // up, left, right, down
+        // bottom, left, right, top
     }
 
     fn next_state(&self, c: &LangtonsAnt, neighbours_state: Vec<LangtonsAnt>) -> LangtonsAnt {

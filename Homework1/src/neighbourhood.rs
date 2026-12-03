@@ -7,8 +7,6 @@ pub enum Neighbourhood {
 impl Neighbourhood {
     pub fn neighbours(&self) -> Vec<(isize, isize)> {
         match self {
-            // neighbours_state: from left to right, from top to bottom:
-            // (-1, 1), (0, 1), (1, 1), (-1, 0), (1, 0), (-1, -1), (0, -1), (1, -1)
             Neighbourhood::Moore => vec![
                 (-1, 1),
                 (0, 1),
